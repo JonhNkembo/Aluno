@@ -7,16 +7,15 @@ interface Props {
   variant: 'teacher' | 'student';
   name: string;
   subtitle: string;
+  live?: boolean;
   onLogout: () => void;
 }
 
-export default function AppHeader({ variant, name, subtitle, onLogout }: Props) {
+export default function AppHeader({ variant, name, subtitle, live, onLogout }: Props) {
   const isTeacher = variant === 'teacher';
   return (
-    <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
-      <div
-        className={`${isTeacher ? 'max-w-7xl' : 'max-w-6xl'} mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between`}
-      >
+    <header className="bg-white border-b border-slate-200 sticky top-0 z-30 print:hidden">
+      <div className={`${isTeacher ? 'max-w-7xl' : 'max-w-6xl'} mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between`}>
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
             <GraduationCap className="w-5 h-5" />
@@ -26,12 +25,19 @@ export default function AppHeader({ variant, name, subtitle, onLogout }: Props) 
           </span>
           <span
             className={`hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-bold border ${
-              isTeacher
-                ? 'bg-indigo-50 text-brand-700 border-indigo-100'
-                : 'bg-emerald-50 text-emerald-700 border-emerald-100'
+              isTeacher ? 'bg-indigo-50 text-brand-700 border-indigo-100' : 'bg-emerald-50 text-emerald-700 border-emerald-100'
             }`}
           >
             {isTeacher ? 'Área Docente • 1º Ciclo' : 'Portal do Estudante'}
+          </span>
+          <span
+            title={live ? 'Atualizações em tempo real ativas' : 'A ligar ao tempo real…'}
+            className={`hidden md:inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full ${
+              live ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
+            }`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${live ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+            {live ? 'Ao vivo' : 'Offline'}
           </span>
         </div>
 

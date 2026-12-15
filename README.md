@@ -1,21 +1,25 @@
-# FaltaAluno — Next.js + Supabase
+# FaltaAluno v2 — Next.js + Supabase
 
-Controlo de assiduidade do 1º Ciclo (7ª, 8ª e 9ª Classe). Professores criam turmas com código,
-alunos entram pelo código e a pauta fica sempre em ordem alfabética (A–Z).
+Controlo de assiduidade do 1º Ciclo (7ª, 8ª e 9ª Classe): professores criam turmas com código, alunos
+entram pelo código e a pauta fica sempre em ordem alfabética (A–Z).
 
-Baseado no modelo `faltaaluno_controlo_de_faltas_educacional.html` (mesmo visual e fluxo), agora com
-base de dados real e autenticação no Supabase.
-
-## 1. Criar o projeto no Supabase
+## 1. Configurar o Supabase
 
 1. Crie um projeto em <https://supabase.com>.
-2. Abra **SQL Editor → New query**, cole o conteúdo de `supabase/schema.sql` e clique em **Run**.
-3. Em **Authentication → Providers → Email**, desative **Confirm email** (recomendado para começar:
-   o aluno entra na turma logo após criar a conta). Se deixar ativo, o utilizador confirma o email
-   e depois entra normalmente; o aluno usa então o campo "Entrar numa Nova Turma" com o código.
-4. Em **Project Settings → API**, copie a *Project URL* e a chave *anon public*.
+2. **SQL Editor → New query**: cole `supabase/schema.sql` e execute (também serve para atualizar a v1).
+3. Obtenha o **código de convite de professor** (gerado aleatoriamente):
+   ```sql
+   select valor from public.config where chave = 'teacher_invite_code';
+   -- para mudar:
+   update public.config set valor = 'NOVO-CODIGO' where chave = 'teacher_invite_code';
+   ```
+   Entregue-o só aos professores autorizados. Sem ele ninguém cria conta de professor.
+4. **Authentication → Providers → Email**: desative *Confirm email* para entrada imediata (ou deixe ativo
+   e os utilizadores confirmam o email). Em **Authentication → Policies/Password**, defina mínimo de
+   8 caracteres e ative *Leaked password protection* (se disponível no seu plano).
+5. **Project Settings → API**: copie *Project URL* e a chave *anon public*.
 
-## 2. Executar localmente
+## 2. Executar
 
 ```bash
 cp .env.example .env.local     # preencha URL e chave anon
@@ -23,48 +27,40 @@ npm install
 npm run dev                    # http://localhost:3000
 ```
 
-## 3. Publicar (Vercel)
+Publicar na Vercel: defina as duas variáveis de ambiente e, no Supabase, adicione o domínio em
+*Authentication → URL Configuration → Site URL*.
 
-Importe o repositório na Vercel e defina as variáveis `NEXT_PUBLIC_SUPABASE_URL` e
-`NEXT_PUBLIC_SUPABASE_ANON_KEY`. Em **Supabase → Authentication → URL Configuration**, adicione o
-domínio da Vercel em *Site URL*.
+## Novidades de interatividade
 
-## Estrutura
+- **Tempo real**: alunos que entram aparecem na pauta do professor e as faltas chegam ao aluno sem recarregar
+  (indicador "Ao vivo" no cabeçalho).
+- **Chamada rápida**: clique num aluno e use **P / F / J** (avança sozinho), **↑ ↓** para navegar,
+  **Ctrl+S** para guardar; filtros por estado; dia anterior/seguinte; "Todos Presentes/Faltas".
+- **Alterações por guardar** destacadas, botão *Descartar* e aviso ao sair da página. Não se perdem se
+  chegar uma atualização em tempo real.
+- **Gráfico de assiduidade por aula** (clique numa barra para abrir essa chamada) e *donut* na pauta.
+- **Pauta**: ordenar por coluna, pesquisar, "só em risco", **exportar CSV**, **imprimir**.
+- **Alunos em risco** (>25% de faltas, mínimo 3 aulas) em todas as turmas, com atalho para a pauta.
+- **Gestão da turma**: abrir/fechar inscrições, gerar novo código, remover aluno, eliminar turma
+  (confirmação escrita), histórico de alterações.
+- **Portal do aluno**: linha do tempo colorida, histórico expansível, margem de faltas, atualização ao vivo.
 
-```
-supabase/schema.sql          tabelas, RLS e funções (RPC)
-middleware.ts                renova a sessão e protege /professor e /aluno
-src/app/                     páginas (/, /professor, /aluno)
-src/components/              AuthScreen, TeacherDashboard, AttendancePanel, ReportPanel,
-                             CreateTurmaModal, AddStudentModal, StudentDashboard, ...
-src/lib/                     clientes Supabase, tipos e utilitários
-```
+## Segurança
 
-## Modelo de dados
+| Camada | Medida |
+|---|---|
+| Contas de professor | Exigem **código de convite** validado na base de dados (trigger); o código nunca fica guardado no utilizador |
+| Dados | **RLS** em todas as tabelas; cada aluno só vê os seus dados; cada professor só vê as suas turmas |
+| Permissões | `anon` sem acesso a tabelas; escrita sensível só via funções `security definer` que verificam o dono |
+| Códigos de turma | 6 caracteres aleatórios (CSPRNG, ~10⁹ combinações), regeneráveis, com opção de **fechar inscrições** |
+| Força bruta | Máx. 5 códigos errados / 10 min por aluno (na BD) e bloqueio de 30 s após 5 logins falhados |
+| Ligação de contas | Registo manual só se liga a uma conta se **nº de processo e nome** coincidirem |
+| Palavras-passe | Mín. 8 caracteres com letras e números, medidor de força, mostrar/ocultar |
+| Sessão | Cookies geridos por `@supabase/ssr`; o servidor valida o token (`getUser`); **logout por inatividade** (20 min + aviso) |
+| Navegador | **CSP com nonce**, X-Frame-Options, HSTS, Permissions-Policy, nosniff, Referrer-Policy |
+| Integridade | Limites de tamanho/formato na BD; data da chamada validada (não futura, ≤ 2 anos); máx. 300 registos por chamada |
+| Auditoria | Qualquer mudança de presença já guardada fica registada (quem, quando, antes → depois) |
+| Exportações | CSV protegido contra injeção de fórmulas do Excel |
 
-| Tabela       | Função                                                          |
-|--------------|-----------------------------------------------------------------|
-| `profiles`   | conta (professor/aluno), criada por trigger no registo          |
-| `turmas`     | classe, turma, disciplina, turno e código único                 |
-| `alunos`     | lista de alunos (pode existir sem conta, se inscrito à mão)     |
-| `matriculas` | inscrição aluno ↔ turma                                         |
-| `aulas`      | uma chamada por turma e por dia                                 |
-| `presencas`  | P / F / J por aluno em cada aula                                |
-
-O Nº da pauta não é guardado: calcula-se pela posição na ordem alfabética, por isso atualiza-se
-sozinho quando entra um novo aluno.
-
-## Diferenças em relação ao modelo HTML
-
-- Palavras-passe e sessões passam a ser geridas pelo Supabase Auth (mínimo 6 caracteres).
-- Removidos os botões de demonstração e "Repor Dados Demo" (precisavam de `localStorage`).
-- Alunos inscritos à mão não têm palavra-passe fixa: se o aluno criar conta depois com o **mesmo
-  nº de processo**, a conta liga-se automaticamente ao registo que o professor criou.
-
-## Pontos a ter em conta
-
-- Qualquer pessoa pode criar conta de **professor**. Para restringir, retire a opção do ecrã de
-  registo e crie professores manualmente no Supabase (Authentication → Users, com
-  `raw_user_meta_data` `{"role":"teacher","name":"..."}`).
-- Os nº de processo são fáceis de adivinhar; um aluno mal-intencionado poderia reclamar o registo
-  de outro. Se isso for um risco na sua escola, peça ao professor para confirmar os alunos.
+Notas: o Supabase aplica limites próprios ao registo/login (rate limiting). Nunca use a chave
+`service_role` no frontend: esta aplicação só usa a chave `anon`.

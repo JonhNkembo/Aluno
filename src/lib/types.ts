@@ -23,6 +23,7 @@ export interface Turma {
   subject: string;
   shift: string;
   code: string;
+  aberta: boolean;
   /** Sempre ordenados de A a Z: a posição na lista é o Nº da pauta. */
   alunos: Aluno[];
 }
@@ -31,6 +32,25 @@ export interface Aula {
   id: string;
   data: string; // YYYY-MM-DD
   registos: Record<string, Estado>;
+}
+
+export interface RiscoRow {
+  turma_id: string;
+  aluno_id: string;
+  nome: string;
+  matricula: string;
+  p: number;
+  f: number;
+  j: number;
+}
+
+export interface AuditRow {
+  id: number;
+  aluno_nome: string;
+  data: string;
+  estado_anterior: Estado | null;
+  estado_novo: Estado;
+  criado_em: string;
 }
 
 export interface StudentTurma {

@@ -12,13 +12,11 @@ export function createClient() {
         getAll() {
           return cookieStore.getAll();
         },
-        setAll(list: { name: string; value: string; options?: any }[]) {
+        setAll(list) {
           try {
-            list.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            );
+            list.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
           } catch {
-            // Ignorado quando chamado a partir de um Server Component
+            // Chamado a partir de um Server Component: o middleware já renova a sessão.
           }
         },
       },

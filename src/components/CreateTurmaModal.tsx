@@ -26,7 +26,7 @@ export default function CreateTurmaModal({ open, defaultGrade, teacherId, onClos
   const [turmaName, setTurmaName] = useState('Turma A');
   const [subject, setSubject] = useState('');
   const [shift, setShift] = useState('');
-  const [suffix, setSuffix] = useState(randomSuffix());
+  const [suffix, setSuffix] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
